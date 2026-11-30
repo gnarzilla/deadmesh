@@ -476,11 +476,6 @@ static gboolean meshtastic_init(DeadlightContext *context) {
         }
     }
 
-    if (mp->serial_fd >= 0) {
-        mp->reader_thread = g_thread_new("mesh-reader",
-                                          reader_thread_func, mp);
-    }
-
     if (!context->plugins_data) {
         context->plugins_data = g_hash_table_new_full(
             g_str_hash, g_str_equal, g_free, NULL);
