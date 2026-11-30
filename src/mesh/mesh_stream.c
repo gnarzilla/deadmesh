@@ -273,7 +273,7 @@ static void mesh_stream_finalize(GObject *object) {
         close(priv->pipe_write_fd);
         priv->pipe_write_fd = -1;
     }
-    if (priv->pipe_read_fd >= 0) {   /* ← add */
+    if (priv->pipe_read_fd >= 0) { 
         close(priv->pipe_read_fd);
         priv->pipe_read_fd = -1;
     }
