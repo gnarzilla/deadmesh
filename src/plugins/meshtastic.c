@@ -1026,12 +1026,19 @@ static void handle_incoming_frame(MeshtasticPlugin *mp,
         
 
         case meshtastic_FromRadio_log_record_tag:
-            g_debug("Meshtastic: device log: %s", log_message.buf);
+            g_debug(
+                "Meshtastic: device log len=%zu text='%s'",
+                strlen(log_message.buf),
+                log_message.buf
+            );
             break;
 
         default:
-            g_debug("Meshtastic: FromRadio variant %d",
-                    from_radio.which_payload_variant);
+            g_debug(
+                "Meshtastic: FromRadio variant=%d frame_len=%u",
+                from_radio.which_payload_variant,
+                frame->len
+            );
             break;
     }
 
