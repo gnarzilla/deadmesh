@@ -273,6 +273,10 @@ static bool string_decode_cb(pb_istream_t *stream,
                               const pb_field_t *field G_GNUC_UNUSED,
                               void **arg)
 {
+    fprintf(stderr,
+            "\n*** STRING CALLBACK bytes_left=%zu ***\n",
+            stream->bytes_left);
+    fflush(stderr);
     PbStringCtx *ctx = *arg;
     size_t len = stream->bytes_left;
     if (len >= sizeof(ctx->buf)) len = sizeof(ctx->buf) - 1;
@@ -641,12 +645,19 @@ static void handle_incoming_frame(MeshtasticPlugin *mp,
               .long_name.arg = &ni_long_discard;
 
     pb_istream_t istream = pb_istream_from_buffer(frame->payload, frame->len);
+    
 
     if (!pb_decode(&istream, meshtastic_FromRadio_fields, &from_radio)) {
         g_warning("Meshtastic: protobuf decode failed: %s",
                   PB_GET_ERROR(&istream));
         return;
     }
+
+    g_debug(
+        "FromRadio variant=%d frame_len=%u",
+        from_radio.which_payload_variant,
+        frame->len
+    );
 
     switch (from_radio.which_payload_variant) {
 
@@ -932,6 +943,12 @@ static void handle_incoming_frame(MeshtasticPlugin *mp,
             meshtastic_NodeInfo *ni = &ni_radio.payload_variant.node_info;
             g_debug("Meshtastic: NodeInfo update for %08x", ni->num);
 
+            g_warning(
+                "NODEINFO short='%s' long='%s'",
+                short_ctx.buf,
+                long_ctx.buf
+            );
+
             g_mutex_lock(&context->node_table_mutex);
             MeshNode *node = node_upsert(context, ni->num);
             if (node) {
@@ -1026,12 +1043,35 @@ static void handle_incoming_frame(MeshtasticPlugin *mp,
         
 
         case meshtastic_FromRadio_log_record_tag:
+        {
+            PbStringCtx log_ctx = {0};
+
+            meshtastic_FromRadio log_radio =
+                meshtastic_FromRadio_init_default;
+
+            log_radio.payload_variant.log_record
+                .message.funcs.decode = string_decode_cb;
+
+            log_radio.payload_variant.log_record
+                .message.arg = &log_ctx;
+
+            pb_istream_t ls =
+                pb_istream_from_buffer(
+                    frame->payload,
+                    frame->len);
+
+            pb_decode(
+                &ls,
+                meshtastic_FromRadio_fields,
+                &log_radio);
+
             g_debug(
-                "Meshtastic: device log len=%zu text='%s'",
-                strlen(log_message.buf),
-                log_message.buf
-            );
+                "device log len=%zu text='%s'",
+                strlen(log_ctx.buf),
+                log_ctx.buf);
+                
             break;
+        }
 
         default:
             g_debug(
